@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,7 +16,7 @@ main{max-width:1180px;margin:auto;padding:24px 16px;display:grid;gap:20px;grid-t
 h1{grid-column:1/-1;margin:0;font-size:1.6rem}
 #player{position:relative;background:#000;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px #8b6cff44;display:flex;flex-direction:column}
 #stage{position:relative;aspect-ratio:16/9;flex:1}
-video,iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+video{position:absolute;inset:0;width:100%;height:100%;border:0}
 [hidden]{display:none!important}
 .controls{background:var(--panel);padding:10px 12px;position:relative}
 #seek,#vol{accent-color:var(--hi)}
@@ -24,7 +25,6 @@ video,iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 button,select,.file{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;text-decoration:none}
 button:hover,.file:hover{border-color:var(--hi2)}
-button:disabled,input:disabled{opacity:.35;cursor:default}
 #toggle{background:linear-gradient(135deg,var(--hi),var(--hi2));border:0;min-width:80px}
 #time{color:var(--mute);margin-right:auto;padding:0 6px}
 #menu{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
@@ -46,26 +46,25 @@ select{background:var(--panel)}
     <div id="player">
       <div id="stage">
         <video id="video" playsinline preload="metadata" controlslist="nodownload"></video>
-        <iframe id="frame" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" allowfullscreen title="Video player" hidden></iframe>
       </div>
       <div class="controls">
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
         <div class="row">
           <button id="prev">Previous</button>
-          <button id="back" class="v">−10s</button>
-          <button id="toggle" class="v">Play</button>
-          <button id="fwd" class="v">+10s</button>
+          <button id="back">−10s</button>
+          <button id="toggle">Play</button>
+          <button id="fwd">+10s</button>
           <button id="next">Next</button>
           <span id="time">0:00 / 0:00</span>
           <button id="gear" aria-expanded="false">Settings</button>
           <button id="full">Full screen</button>
         </div>
         <div id="menu" hidden>
-          <label>Speed <select id="speed" class="v"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
-          <label>Volume <input type="range" id="vol" class="v" min="0" max="1" step="0.05" value="1"></label>
+          <label>Speed <select id="speed"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+          <label>Volume <input type="range" id="vol" min="0" max="1" step="0.05" value="1"></label>
           <label><input type="checkbox" id="auto" checked> Autoplay next</label>
-          <label><input type="checkbox" id="loop" class="v"> Loop</label>
-          <button id="pip" class="v">Picture in picture</button>
+          <label><input type="checkbox" id="loop"> Loop</label>
+          <button id="pip">Picture in picture</button>
           <label class="file">Play a downloaded video<input type="file" id="local" accept="video/*" hidden></label>
         </div>
       </div>
@@ -75,38 +74,38 @@ select{background:var(--panel)}
   <nav id="list" aria-label="Playlist"></nav>
 </main>
 <script>
-const ids=["1lmzZI_SDN--kmS-XplikHE0lP-uM3RoD","16pY0aLQlWvdM3rdgJ1r4GLeTmvjheNju","1xEfhVTDinQ7OCtjWsDA0rHIC73qJa1r7"];
+const base="https://cdn.mmsvibex.live/processed/";
+const items=[
+  {name:"Trailer", file:"1900439768_final.mp4?v=1798023751"},
+  {name:"Part 01", file:"1900439765_final.mp4?v=1798024613"},
+  {name:"Part 02", file:"1900439766_final.mp4?v=1798024716"},
+  {name:"Part 03", file:"1900439767_final.mp4?v=1798023811"}
+];
 const thumb="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRb3oTlBtOC1BoBUtDIfemHyi9bCfnAtvSZu-WEAc4oiA&s=10";
-const $=id=>document.getElementById(id), video=$("video"), frame=$("frame");
+const $=id=>document.getElementById(id), video=$("video");
 let current=0, localUrl="";
 const fmt=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
-function native(on){
-  video.hidden=!on; frame.hidden=on;
-  document.querySelectorAll(".v,#seek").forEach(e=>e.disabled=!on);
-}
 function load(i,autoplay){
-  current=(i+ids.length)%ids.length;
-  const id=ids[current];
-  frame.removeAttribute("src"); native(true); $("note").textContent="";
+  current=(i+items.length)%items.length;
+  const item=items[current];
+  $("note").textContent="";
   video.poster=thumb;
-  video.src=`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+  video.src=base+item.file;
   video.playbackRate=+$("speed").value;
-  $("now").textContent=`Monica Mommy Part 0${current+1}`;
+  $("now").textContent=`Monica Mommy ${item.name}`;
   [...$("list").children].forEach((b,n)=>b.setAttribute("aria-current",n===current));
   if(autoplay) video.play().catch(()=>{});
 }
 video.onerror=()=>{
-  if(video.src.startsWith("blob:")){$("note").textContent="This browser can’t play that file.";return;}
-  native(false);
-  frame.src=`https://drive.google.com/file/d/${ids[current]}/preview`;
-  video.removeAttribute("src");
-  $("note").textContent="Using the backup player. Speed and ±10s buttons are not available here.";
+  $("note").textContent=video.src.startsWith("blob:")
+    ?"This browser can’t play that file."
+    :"This video didn’t load. Check your connection, or the link may have expired.";
 };
 video.oncontextmenu=e=>e.preventDefault();
-ids.forEach((_,i)=>{
+items.forEach((item,i)=>{
   const b=document.createElement("button");
   b.className="item"; const img=new Image(); img.src=thumb; img.alt="";
-  b.append(img,`Part 0${i+1}`); b.onclick=()=>load(i,true);
+  b.append(img,item.name); b.onclick=()=>load(i,true);
   $("list").append(b);
 });
 const toggle=()=>video.paused?video.play().catch(()=>{}):video.pause();
@@ -137,12 +136,12 @@ $("full").onclick=()=>{
 $("local").onchange=e=>{
   const f=e.target.files[0]; if(!f)return;
   URL.revokeObjectURL(localUrl); localUrl=URL.createObjectURL(f);
-  frame.removeAttribute("src"); native(true); $("note").textContent="";
+  $("note").textContent="";
   video.removeAttribute("poster"); video.src=localUrl; video.playbackRate=+$("speed").value;
   $("now").textContent=f.name; video.play().catch(()=>{});
 };
 document.onkeydown=e=>{
-  if(e.target.matches("input,select,button,a")||video.hidden)return;
+  if(e.target.matches("input,select,button,a"))return;
   if(e.key===" "){e.preventDefault();toggle()}
   if(e.key==="ArrowLeft")skip(-10);
   if(e.key==="ArrowRight")skip(10);
@@ -152,3 +151,4 @@ load(0);
 </script>
 </body>
 </html>
+ 
