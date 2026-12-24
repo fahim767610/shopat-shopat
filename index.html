@@ -1,0 +1,156 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monica Mommy Player</title>
+<link rel="icon" type="image/jpeg" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRb3oTlBtOC1BoBUtDIfemHyi9bCfnAtvSZu-WEAc4oiA&s=10">
+<link rel="apple-touch-icon" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRb3oTlBtOC1BoBUtDIfemHyi9bCfnAtvSZu-WEAc4oiA&s=10">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120f24;--panel:#1e1a38;--line:#342d5c;--text:#f3f0ff;--mute:#a49dc9;--hi:#ff5c8a;--hi2:#8b6cff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#33236b,transparent),var(--bg);color:var(--text);font:15px Outfit,system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:24px 16px;display:grid;gap:20px;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);align-items:start}
+h1{grid-column:1/-1;margin:0;font-size:1.6rem}
+#player{position:relative;background:#000;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px #8b6cff44;display:flex;flex-direction:column}
+#stage{position:relative;aspect-ratio:16/9;flex:1}
+video,iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+[hidden]{display:none!important}
+.controls{background:var(--panel);padding:10px 12px;position:relative}
+#seek,#vol{accent-color:var(--hi)}
+#seek{width:100%}
+#vol{width:90px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+button,select,.file{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;text-decoration:none}
+button:hover,.file:hover{border-color:var(--hi2)}
+button:disabled,input:disabled{opacity:.35;cursor:default}
+#toggle{background:linear-gradient(135deg,var(--hi),var(--hi2));border:0;min-width:80px}
+#time{color:var(--mute);margin-right:auto;padding:0 6px}
+#menu{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+select{background:var(--panel)}
+#note{grid-column:1;margin:8px 2px;color:var(--mute)}
+.item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-bottom:10px;padding:10px;background:var(--panel)}
+.item[aria-current="true"]{border-color:var(--hi);background:linear-gradient(135deg,#ff5c8a33,#8b6cff33)}
+.item img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+:focus-visible{outline:2px solid var(--hi)}
+#player:fullscreen{border-radius:0}
+#player:fullscreen #stage{aspect-ratio:auto}
+@media(max-width:800px){main{grid-template-columns:1fr}#vol{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="now"></h1>
+  <div>
+    <div id="player">
+      <div id="stage">
+        <video id="video" playsinline preload="metadata"></video>
+        <iframe id="frame" allow="autoplay; fullscreen" allowfullscreen title="Drive player" hidden></iframe>
+      </div>
+      <div class="controls">
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+        <div class="row">
+          <button id="prev">Previous</button>
+          <button id="back" class="v">−10s</button>
+          <button id="toggle" class="v">Play</button>
+          <button id="fwd" class="v">+10s</button>
+          <button id="next">Next</button>
+          <span id="time">0:00 / 0:00</span>
+          <button id="gear" aria-expanded="false">Settings</button>
+          <button id="full">Full screen</button>
+        </div>
+        <div id="menu" hidden>
+          <label>Speed <select id="speed" class="v"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+          <label>Volume <input type="range" id="vol" class="v" min="0" max="1" step="0.05" value="1"></label>
+          <label><input type="checkbox" id="auto" checked> Autoplay next</label>
+          <label><input type="checkbox" id="loop" class="v"> Loop</label>
+          <button id="pip" class="v">Picture in picture</button>
+          <label class="file">Play a downloaded video<input type="file" id="local" accept="video/*" hidden></label>
+          <a id="open" class="file" target="_blank" rel="noopener">Open in Drive</a>
+        </div>
+      </div>
+    </div>
+    <p id="note" aria-live="polite"></p>
+  </div>
+  <nav id="list" aria-label="Playlist"></nav>
+</main>
+<script>
+const ids=["1lmzZI_SDN--kmS-XplikHE0lP-uM3RoD","16pY0aLQlWvdM3rdgJ1r4GLeTmvjheNju","1xEfhVTDinQ7OCtjWsDA0rHIC73qJa1r7"];
+const thumb="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRb3oTlBtOC1BoBUtDIfemHyi9bCfnAtvSZu-WEAc4oiA&s=10";
+const $=id=>document.getElementById(id), video=$("video"), frame=$("frame");
+let current=0, localUrl="";
+const fmt=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
+function native(on){
+  video.hidden=!on; frame.hidden=on;
+  document.querySelectorAll(".v,#seek").forEach(e=>e.disabled=!on);
+}
+function load(i,autoplay){
+  current=(i+ids.length)%ids.length;
+  const id=ids[current];
+  frame.removeAttribute("src"); native(true); $("note").textContent="";
+  video.poster=thumb;
+  video.src=`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+  video.playbackRate=+$("speed").value;
+  $("open").href=`https://drive.google.com/file/d/${id}/view`;
+  $("now").textContent=`Monica Mommy Part 0${current+1}`;
+  [...$("list").children].forEach((b,n)=>b.setAttribute("aria-current",n===current));
+  if(autoplay) video.play().catch(()=>{});
+}
+video.onerror=()=>{
+  if(video.src.startsWith("blob:")){$("note").textContent="This browser can’t play that file.";return;}
+  native(false);
+  frame.src=`https://drive.google.com/file/d/${ids[current]}/preview`;
+  video.removeAttribute("src");
+  $("note").textContent="Direct playback failed, so the Drive player is showing. For ±10s and speed, download the video and choose “Play a downloaded video” in Settings.";
+};
+ids.forEach((_,i)=>{
+  const b=document.createElement("button");
+  b.className="item"; const img=new Image(); img.src=thumb; img.alt="";
+  b.append(img,`Part 0${i+1}`); b.onclick=()=>load(i,true);
+  $("list").append(b);
+});
+const toggle=()=>video.paused?video.play().catch(()=>{}):video.pause();
+const skip=s=>video.currentTime=Math.max(0,Math.min(video.duration||0,video.currentTime+s));
+$("toggle").onclick=video.onclick=toggle;
+$("back").onclick=()=>skip(-10);
+$("fwd").onclick=()=>skip(10);
+$("prev").onclick=()=>load(current-1,true);
+$("next").onclick=()=>load(current+1,true);
+video.onplay=()=>$("toggle").textContent="Pause";
+video.onpause=video.onemptied=()=>$("toggle").textContent="Play";
+video.ontimeupdate=video.onloadedmetadata=()=>{
+  $("seek").value=video.duration?video.currentTime/video.duration*1000:0;
+  $("time").textContent=fmt(video.currentTime)+" / "+fmt(video.duration);
+};
+video.onended=()=>{if($("auto").checked)load(current+1,true)};
+$("seek").oninput=e=>{if(video.duration)video.currentTime=e.target.value/1000*video.duration};
+$("speed").onchange=e=>video.playbackRate=+e.target.value;
+$("vol").oninput=e=>video.volume=+e.target.value;
+$("loop").onchange=e=>video.loop=e.target.checked;
+$("gear").onclick=()=>{$("menu").hidden=!$("menu").hidden;$("gear").setAttribute("aria-expanded",!$("menu").hidden)};
+$("pip").onclick=()=>video.requestPictureInPicture?.().catch(()=>{});
+$("full").onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else if($("player").requestFullscreen)$("player").requestFullscreen();
+  else video.webkitEnterFullscreen?.();
+};
+$("local").onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  URL.revokeObjectURL(localUrl); localUrl=URL.createObjectURL(f);
+  frame.removeAttribute("src"); native(true); $("note").textContent="";
+  video.removeAttribute("poster"); video.src=localUrl; video.playbackRate=+$("speed").value;
+  $("now").textContent=f.name; video.play().catch(()=>{});
+};
+document.onkeydown=e=>{
+  if(e.target.matches("input,select,button,a")||video.hidden)return;
+  if(e.key===" "){e.preventDefault();toggle()}
+  if(e.key==="ArrowLeft")skip(-10);
+  if(e.key==="ArrowRight")skip(10);
+  if(e.key==="f")$("full").click();
+};
+load(0);
+</script>
+</body>
+</html>
